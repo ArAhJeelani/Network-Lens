@@ -6,8 +6,9 @@ const session: Row[] = [];
 self.onmessage = ({ data }: MessageEvent<Job>) => {
   try {
     session.push(...data.rows);
-    if (data.last) self.postMessage({ report: analyze(session) } satisfies Reply);
+    if(data.last){self.postMessage({report:analyze(session)} satisfies Reply);session.length=0}
   } catch {
     self.postMessage({ error: true } satisfies Reply);
   }
 };
+

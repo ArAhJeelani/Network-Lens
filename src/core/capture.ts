@@ -17,6 +17,8 @@ export class Capture {
   private rows: NetworkRequest[] = [];
   private stats = summary();
   private since = 0;
+ started:number|null=null
+ stopped:number|null=null
   private detach?: () => void;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private version = 0;
@@ -40,7 +42,7 @@ export class Capture {
   }
   start() {
     if (this.recording) return;
-    this.since = Date.now();
+    this.since = Date.now();this.started??=this.since;this.stopped=null
     const version = ++this.version;
     this.detach = this.listen((entry) => {
       if (version !== this.version) return;
@@ -84,16 +86,17 @@ export class Capture {
   }
   stop() {
     if (!this.detach) return;
-    ++this.version;
+    ++this.version;this.stopped=Date.now();
     this.detach();
     delete this.detach;
     this.publish();
   }
   clear() {
     this.since = Date.now();
-    delete this.key;
+    this.started=this.recording?this.since:null;this.stopped=null;delete this.key;
     this.rows = [];
     this.stats = summary();
     this.publish();
   }
 }
+

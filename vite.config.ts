@@ -13,8 +13,9 @@ export default defineConfig({
   },
   test: {
     pool: 'threads',
-    include: process.argv.includes('tests/benchmark.ts')
+    include:process.argv.includes('tests/comparison.bench.ts')?['tests/comparison.bench.ts']: process.argv.includes('tests/benchmark.ts')
       ? ['tests/benchmark.ts']
       : ['tests/**/*.test.{ts,tsx}'],
   },
 });
+

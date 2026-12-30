@@ -1,4 +1,5 @@
-﻿import { build } from 'vite';
+﻿import {checkSessions} from './sessions.mjs'
+import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright-core';
 import { resolve } from 'node:path';
@@ -29,7 +30,11 @@ try {
   await page.goto('http://localhost/tests/browser.html');
   console.log(browser.version());
   const button = (name) => page.getByRole('button', { name, exact: true });
-  await page.evaluate(() => window.app());
+  if(process.argv.includes('--storage')){
+ await checkSessions(page)
+ if(!process.argv.includes('--check'))for(const n of [100,1000,10000,50000])console.log(JSON.stringify(await page.evaluate(n=>window.storageBench(n),n)))
+ }else{
+ await page.evaluate(() => window.app());
   await page.locator('tbody tr').first().waitFor();
   await button('Analyze Session').click();
   await page.locator('summary').first().click();
@@ -98,7 +103,8 @@ try {
           ),
         ),
       );
-  if (errors.length) throw errors[0];
+  }if (errors.length) throw errors[0];
 } finally {
   await browser.close();
 }
+

@@ -1,4 +1,5 @@
-﻿import { createRoot } from 'react-dom/client';
+﻿import {storageBench} from './storageBench'
+import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { scenario } from './scenarios';
 import { analyze } from '../src/analysis/engine';
@@ -182,7 +183,7 @@ async function benchmark(n: number, visual = false) {
   if (Number(result.rendered) > 50 || !result.rendered) throw Error('Virtualization failed');
   return result;
 }
-function app() {
+function app(variant=false,count=120) {
   let send: Parameters<React.ComponentProps<typeof App>['listen']>[0] | undefined;
   flushSync(() =>
     root.render(
@@ -198,7 +199,7 @@ function app() {
   );
   flushSync(() => click('Start recording'));
   const t = Date.now() + 10;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < count; i++) {
     const names = [
       'index.html',
       'app.js',
@@ -212,10 +213,10 @@ function app() {
       'avatar.png',
     ];
     const k = i % 10;
-    const duration = 100 + ((i * 117) % 650);
+    const duration = (100 + ((i * 117) % 650))*(variant?(k===1?2:k===3?.4:1):1);
     send!({
       request: { url: 'https://shop.test/' + names[k] + '?key=private', method: 'GET' },
-      response: { status: k === 7 ? 503 : 200, _transferSize: 20000 + i },
+      response: { status: k === 7 ? 503 : 200, _transferSize: 20000 + i+(variant&&k===4?50000:0) },
       navigation: 'sample',
       startedDateTime: new Date(t + i * 24).toISOString(),
       _resourceType: [
@@ -244,4 +245,8 @@ function app() {
   }
   click('Stop recording');
 }
-Object.assign(window, { benchmark, app });
+Object.assign(window, { benchmark, app,storageBench:(n:number)=>storageBench(n,root) });
+
+
+
+

@@ -1,4 +1,9 @@
-﻿import { useRef, useEffect, useReducer, useState } from 'react';
+﻿import { useMemo,useRef, useEffect, useReducer, useState } from 'react';
+import {Sessions} from './Sessions'
+import {Save,type Draft} from './Save'
+import type {Session} from '../comparison/types'
+import {summary,add} from '../core/view'
+import type {View} from '../waterfall/timeline'
 import { Capture } from '../core/capture';
 import type { NetworkRequest } from '../core/types';
 import { average, compare, duration, matches, size, type Sort } from '../core/view';
@@ -41,7 +46,26 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
   const [report, setReport] = useState<Report>();
   const [state, setState] = useState('');
   const [affected, filter] = useState<Set<string>>();
-  const busy = state === 'Analyzing…';
+  const [archive,history]=useState<Session>()
+const [draft,preview]=useState<Draft>()
+const [revision,refreshHistory]=useReducer(n=>n+1,0)
+const previous=useRef<Report|undefined>(undefined)
+const alignment=useRef<View|undefined>(undefined)
+const captured=archive?.rows??engine.requests
+const savedStats=useMemo(()=>{if(!archive)return;const totals=summary();for(const r of archive.rows)add(totals,r);return totals},[archive])
+function openSession(data:Session|undefined,target:string,ids?:string[]){
+ task.current?.abort()
+ if(!archive)previous.current=report
+ history(data);setReport(data?undefined:previous.current)
+ setState('');setScope(undefined);setFocus(undefined);select(undefined);setQuery('');setStatus('');setMethod('');order(undefined);go(undefined);filter(ids?new Set(ids):undefined);setTab(target)
+ if(!data)alignment.current=undefined
+}
+async function prepare(){
+ const start=engine.started,end=engine.stopped??Date.now()
+ const rows=await engine.snapshot()
+ preview({rows,report:report?.total===rows.length?report:undefined,start,end})
+}
+const busy = state === 'Analyzing…';
   async function run() {
     task.current?.abort();
     const controller = new AbortController();
@@ -49,7 +73,7 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
     show(true);
     setState('Analyzing…');
     try {
-      const snapshot = engine.snapshot();
+      const snapshot = archive?.rows??engine.snapshot();
       await new Promise((resolve) => setTimeout(resolve, 30));
       const result = await runAnalysis(await snapshot, controller.signal);
       if (controller.signal.aborted) return;
@@ -60,9 +84,9 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
       setState('Analysis failed. Retry Analyze Session.');
     }
   }
-  const s = engine.totals;
+  const s = savedStats??engine.totals;
   const live = engine.recording;
-  let rows = tab !== 'Requests' ? [] : engine.requests;
+  let rows = tab !== 'Requests' ? [] : captured;
   if (affected) rows = rows.filter((r) => affected.has(r.id));
   if (query || method || status) rows = rows.filter((r) => matches(r, query, method, status));
   if (sort) rows = [...rows].sort((a, b) => compare(a, b, sort));
@@ -90,9 +114,10 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
           <img src="icons/icon-16.png" alt="" /> Network Lens
         </strong>
         <span role="status" className={live ? 'live' : ''}>
-          ● {live ? 'Recording' : s.count ? 'Stopped' : 'Idle'}
+          ● {live ? (archive?'Live recording continues':'Recording') : s.count ? 'Stopped' : 'Idle'}
         </span>
-        <button className="start" disabled={live} onClick={() => engine.start()}>
+        {archive?<><span className="historical">Saved · {archive.meta.name}</span><button onClick={()=>openSession(undefined,'Requests')}>Return to live ({engine.requests.length})</button></>:<>
+<button className="start" disabled={live} onClick={() => engine.start()}>
           Start recording
         </button>
         <button disabled={!live} onClick={() => engine.stop()}>
@@ -116,7 +141,9 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
         >
           Clear
         </button>
-      </header>
+      <button disabled={!s.count} onClick={()=>void prepare()}>Save Session</button></>}
+</header>
+{draft&&<Save draft={draft} close={saved=>{preview(undefined);if(saved){refreshHistory();setTab('Sessions')}}}/>} 
       <section>
         <span>
           Requests <b>{s.count}</b>
@@ -142,7 +169,8 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
         <button aria-pressed={tab === 'Waterfall'} onClick={() => setTab('Waterfall')}>
           Waterfall
         </button>
-        <button disabled={!s.count} onClick={run}>
+        {['Sessions','Compare'].map(name=><button key={name} aria-pressed={tab===name} onClick={()=>setTab(name)}>{name}</button>)}
+<button disabled={!s.count} onClick={run}>
           {busy ? 'Restart analysis' : 'Analyze Session'}
         </button>
         {tab === 'Requests' && affected && (
@@ -157,10 +185,11 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
         )}
         {diagnostics && focus && <button onClick={() => setFocus(undefined)}>All findings</button>}
       </nav>
-      {tab === 'Waterfall' ? (
+      <Sessions tab={tab} revision={revision} change={setTab} active={archive?.meta.id} deleted={ids=>{if(archive&&ids.includes(archive.meta.id))openSession(undefined,tab)}} open={openSession}/>
+{tab==='Compare'||tab==='Sessions'?null:tab === 'Waterfall' ? (
         <Waterfall
           key={s.count ? 'active' : 'empty'}
-          rows={engine.requests}
+          rows={captured} alignment={archive?alignment:undefined}
           report={report}
           scope={scope}
           clearScope={() => setScope(undefined)}
@@ -285,3 +314,4 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
     </main>
   );
 }
+
