@@ -1,6 +1,6 @@
 ﻿# Network Lens
 
-A local Chrome DevTools recorder for completed HTTP and HTTPS requests. Phase 1 helps you inspect status codes, transfer sizes and timing data for one inspected tab.
+A local Chrome DevTools recorder for completed HTTP and HTTPS requests. Inspect one tab and run local diagnostics on demand.
 
 ## Install and build
 
@@ -54,6 +54,35 @@ No backend, telemetry, storage, host access or content scripts. Only allowlisted
 - The list shows 200 rows per page. The default view follows the newest page. Active filters and sorting recompute on batched updates, which may cost more on large sessions.
 - Automated tests use synthetic inputs. Verify live Chrome integration with the steps above.
 
-## Roadmap
+## Phase 2 diagnostics
 
-For Phase 2, benchmark the three fixture sizes and validate timing coverage before adding a waterfall. Later phases can explore diagnostics, session comparisons and dependency graphs.
+1. Record traffic and click **Analyze Session**. This takes a snapshot of the whole recording regardless of table filters. You can keep recording. New completions mark the report outdated. Run the action again to refresh it.
+2. In **Diagnostics**, filter by severity or category. Open a finding for measurements, its rule, and a suggested investigation. High priority means Critical or High. Potential duplicates counts repeats beyond the first request. A request can have several findings. The summary describes the entire snapshot.
+3. Choose **View affected requests** to inspect the original rows, then **Remove affected filter** to restore the list. **Clear** discards the report, recording and identity key.
+4. To verify manually, try an endpoint that returns 404 twice and check for one grouped HTTP finding. Try two successful uncached GETs with the same query and one with a different query during one navigation. Only matching requests should be duplicate candidates. Reload and verify that the prior page remains separate.
+
+### Engine and configuration
+
+The entry point is `src/analysis/engine.ts`. Call it with normalized rows with unique IDs. It copies and orders rows once for the time-based detectors and returns ranked findings, Maps by severity and category, statistics and timings. The analysis directory imports no React, DOM or extension APIs. Grouped statistics use the original rows once per metric. Success means 2xx, failures include HTTP errors and explicit network failures, and 304 and informational statuses fall under other. Top lists contain up to ten rows. Endpoints include method, origin and path.
+
+```ts
+import { analyze } from './src/analysis/engine';
+import { defaults } from './src/analysis/config';
+
+const report = analyze(rows, {
+  ...defaults,
+  duplicateMs: 2500,
+  sizes: { ...defaults.sizes, Image: 400000 },
+});
+```
+
+Edit defaults in config.ts and rebuild to change the extension. Use ascending duration thresholds and positive sample counts. Thresholds are inclusive except for the statistical upper fence.
+
+- Duplicates require GET or HEAD, status 200, matching navigation, identity, endpoint, MIME and resource type, a known start and no known cache reuse or zero transfer. Groups start at the first eligible request and span at most 5 seconds. Only fully measured groups receive conditional estimates for repeats. No estimates are added across detectors.
+- Capture signs the URL including the query with a non-exportable temporary HMAC key. The comparison tag includes a navigation token. Raw queries and credentials never enter stored rows. Credentials disable matching. Requests spanning navigation changes may be skipped. Restarting capture also separates groups. Different headers, intentional refreshes and changing server state can still cause false positives.
+- Latency uses 500, 1,000 and 3,000 ms thresholds plus an upper fence of Q3 + 1.5 times IQR for at least 12 comparable samples with positive IQR. Recognized event streams, multipart replacement streams and WebSockets are excluded. Long polling may remain.
+- Size uses decimal KB for JS 250, CSS 100, images 500, fonts 150, JSON/API 500, HTML 200 and other 1,000. Transfer and decoded content are separate. Cached decoded bytes can warrant review without new network cost. The UI formats binary units. MIME and resource labels are heuristics.
+- Frequency merges overlapping bursts of 5 in 2 s, 10 in 5 s or 30 in 30 s. Four or more starts at mean intervals of at least 100 ms with gaps within 10% of the mean suggest polling. Pagination can trigger frequency checks. Only evidence of a failure converts a missing status into a network finding. Three repeated matching 5xx responses default to Critical.
+- Ranking uses severity, confidence, affected count (occurrence frequency), known transfer bytes, maximum duration and stable finding ID, in that order. Larger measured values rank first, unavailable values last. Confidence concerns the observed pattern. Recommendations are hypotheses.
+
+Run `npm run benchmark` for seeded measurements at 100 to 50,000 rows. See [BENCHMARKS.md](BENCHMARKS.md) for methodology and results. Large reports run synchronously after the progress state appears. Phase 3 should profile browser responsiveness and calibrate thresholds with representative recordings.

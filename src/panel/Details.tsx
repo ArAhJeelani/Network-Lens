@@ -11,6 +11,7 @@ export function Details({ row: r, close }: { row: NetworkRequest; close: () => v
     'MIME type': r.mimeType,
     'Request ID': r.id,
     Started: r.startedAt === null ? null : new Date(r.startedAt).toISOString(),
+    Decoded: size(r.decodedSize ?? null),
     'Response body': size(r.bodySize),
     Transferred: size(r.transferSize),
     Duration: duration(r.duration),

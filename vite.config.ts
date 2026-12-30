@@ -1,4 +1,4 @@
-import react from '@vitejs/plugin-react';
+﻿import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -11,5 +11,10 @@ export default defineConfig({
       input: { devtools: 'devtools.html', panel: 'panel.html' },
     },
   },
-  test: { pool: 'threads', include: ['tests/**/*.test.{ts,tsx}'] },
+  test: {
+    pool: 'threads',
+    include: process.argv.includes('tests/benchmark.ts')
+      ? ['tests/benchmark.ts']
+      : ['tests/**/*.test.{ts,tsx}'],
+  },
 });

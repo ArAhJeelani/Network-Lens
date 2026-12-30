@@ -2,6 +2,11 @@
 export type Phase = (typeof phases)[number];
 export interface NetworkRequest {
   readonly id: string;
+  readonly navigation?: string;
+  readonly identity?: string;
+  readonly decodedSize?: number | null;
+  readonly cached?: boolean;
+  readonly networkFailure?: boolean;
   readonly url: string;
   readonly hostname: string;
   readonly pathname: string;
@@ -17,12 +22,15 @@ export interface NetworkRequest {
 }
 // Only the subset consumed at the capture boundary.
 export interface Entry {
+  _fromCache?: unknown;
+  navigation?: string;
   request?: { url?: string; method?: string };
   response?: {
     status?: number;
     bodySize?: number;
     _transferSize?: number;
-    content?: { mimeType?: string };
+    _error?: string;
+    content?: { mimeType?: string; size?: number };
   };
   startedDateTime?: string;
   time?: number;

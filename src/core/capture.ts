@@ -1,8 +1,19 @@
-import type { Entry, NetworkRequest } from './types';
+﻿import type { Entry, NetworkRequest } from './types';
 import { normalize } from './normalize';
 import { add, summary } from './view';
 type Listen = (receive: (entry: Entry) => void) => () => void;
 export class Capture {
+  private key?: Promise<CryptoKey>;
+  private identities = new WeakMap<NetworkRequest, Promise<string | undefined>>();
+  async snapshot() {
+    const rows = this.rows.slice();
+    return Promise.all(
+      rows.map(async (row) => {
+        const identity = await this.identities.get(row);
+        return identity ? { ...row, identity } : row;
+      }),
+    );
+  }
   private rows: NetworkRequest[] = [];
   private stats = summary();
   private since = 0;
@@ -33,8 +44,38 @@ export class Capture {
     const version = ++this.version;
     this.detach = this.listen((entry) => {
       if (version !== this.version) return;
-      const row = normalize(entry);
+      const normalized = normalize(entry);
+      const row =
+        normalized && entry.navigation
+          ? { ...normalized, navigation: entry.navigation }
+          : normalized;
       if (!row || (row.startedAt !== null && row.startedAt < this.since)) return;
+      if (
+        entry.navigation &&
+        (row.method === 'GET' || row.method === 'HEAD') &&
+        row.status === 200
+      ) {
+        const url = new URL(entry.request!.url!);
+        if (!url.username && !url.password) {
+          this.key ??= crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, [
+            'sign',
+          ]);
+          const data = new TextEncoder().encode(
+            entry.navigation + ' ' + url.origin + url.pathname + url.search,
+          );
+          this.identities.set(
+            row,
+            this.key
+              .then((key) => {
+                const signature = crypto.subtle.sign('HMAC', key, data);
+                data.fill(0);
+                return signature;
+              })
+              .then((buf) => Array.from(new Uint8Array(buf)).join('.'))
+              .catch(() => undefined),
+          );
+        }
+      }
       this.rows.push(row);
       add(this.stats, row);
       if (this.timer === undefined) this.timer = setTimeout(() => this.publish(), 80);
@@ -50,6 +91,7 @@ export class Capture {
   }
   clear() {
     this.since = Date.now();
+    delete this.key;
     this.rows = [];
     this.stats = summary();
     this.publish();

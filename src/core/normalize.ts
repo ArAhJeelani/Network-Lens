@@ -27,6 +27,9 @@ export function normalize(e: Entry): NetworkRequest | null {
   const mime = r?.content?.mimeType?.split(';')[0]?.trim();
   return {
     ...address,
+    decodedSize: bytes(r?.content?.size),
+    cached: !!e._fromCache || status === 304,
+    networkFailure: !!r?._error,
     id: crypto.randomUUID(),
     method: token(e.request?.method),
     status: status && Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,

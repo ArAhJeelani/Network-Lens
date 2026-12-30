@@ -10,7 +10,8 @@
     "test": "node scripts/test.mjs run",
     "test:watch": "node scripts/test.mjs",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "benchmark": "node scripts/test.mjs run tests/benchmark.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
