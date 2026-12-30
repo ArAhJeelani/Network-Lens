@@ -1,0 +1,150 @@
+﻿.waterfall {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 290px;
+}
+.waterfall nav {
+  padding: 5px 9px;
+}
+.waterfall input[type='checkbox'] {
+  min-width: 0;
+  vertical-align: middle;
+}
+.waterfall button[aria-expanded='true'] {
+  color: var(--accent);
+}
+.legend {
+  display: flex;
+  gap: 5px 14px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  font-size: 11px;
+  background: #202126;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: capitalize;
+}
+.legend i {
+  width: 10px;
+  height: 9px;
+  border-radius: 2px;
+}
+.plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+  border-top: 1px solid var(--line);
+}
+.plot canvas {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+.scroll {
+  position: absolute;
+  inset: 28px 0 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.scroll:active {
+  cursor: grabbing;
+}
+.meta {
+  display: grid;
+  grid-template-columns: 1fr 64px 48px 76px;
+  width: 360px;
+  height: 28px;
+  align-items: center;
+  position: absolute;
+  text-align: left;
+  padding: 0 8px;
+  gap: 6px;
+  font:
+    12px Consolas,
+    monospace;
+  background: #202126;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #303239;
+  border-right: 1px solid #41444e;
+}
+div.meta {
+  background: #282b32;
+}
+.meta > * {
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+.meta > :last-child {
+  text-align: right;
+}
+.flag {
+  font:
+    600 10px Consolas,
+    monospace;
+  margin-right: 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.meta[data-level] {
+  border-left: 3px solid currentColor;
+  padding-left: 5px;
+}
+.waterEmpty {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  color: var(--muted);
+}
+.waterfall aside p {
+  margin: 9px 0;
+}
+.waterfall aside button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.waterfall [role='tooltip'] {
+  pointer-events: none;
+  position: fixed;
+  z-index: 3;
+  width: min(320px, 99vw);
+  max-height: min(160px, 99vh);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px solid #606876;
+  border-radius: 4px;
+  background: #242830;
+  padding: 9px;
+  font:
+    12px/1.5 Consolas,
+    monospace;
+}
+@container (max-width:780px) {
+  .meta {
+    grid-template-columns: 1fr 65px;
+    width: min(215px, 46cqw);
+  }
+  .meta > :nth-child(2),
+  .meta > :nth-child(3) {
+    display: none;
+  }
+}
+@container (max-width:410px) {
+  .meta {
+    grid-template-columns: 1fr;
+  }
+  .meta > :last-child {
+    display: none;
+  }
+}

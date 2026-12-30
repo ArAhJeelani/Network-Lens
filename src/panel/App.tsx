@@ -1,11 +1,13 @@
-﻿import { useEffect, useReducer, useState } from 'react';
+﻿import { useRef, useEffect, useReducer, useState } from 'react';
 import { Capture } from '../core/capture';
 import type { NetworkRequest } from '../core/types';
 import { average, compare, duration, matches, size, type Sort } from '../core/view';
 import { Details } from './Details';
 
 import { Diagnostics } from './Diagnostics';
-import { analyze, type Report } from '../analysis/engine';
+import { Waterfall } from './Waterfall';
+import { runAnalysis } from '../performance/run';
+import { type Report } from '../analysis/engine';
 const limit = 200;
 export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[0] }) {
   const [, refresh] = useReducer((n) => n + 1, 0);
@@ -17,26 +19,50 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
   const [sort, order] = useState<Sort>();
   const [selected, select] = useState<NetworkRequest>();
   const [page, go] = useState<number>();
-  const [diagnostics, show] = useState(false);
+  const [tab, setTab] = useState('Requests');
+  const diagnostics = tab === 'Diagnostics';
+  const [focus, setFocus] = useState<string>();
+  const [scope, setScope] = useState<Set<string>>();
+  const task = useRef<AbortController | null>(null);
+  useEffect(() => () => task.current?.abort(), []);
+  function show(d: boolean) {
+    setFocus(undefined);
+    setTab(d ? 'Diagnostics' : 'Requests');
+  }
+  function inspect(ids: string[]) {
+    filter(new Set(ids));
+    go(0);
+    setQuery('');
+    setMethod('');
+    setStatus('');
+    select(undefined);
+    show(false);
+  }
   const [report, setReport] = useState<Report>();
   const [state, setState] = useState('');
   const [affected, filter] = useState<Set<string>>();
   const busy = state === 'Analyzing…';
   async function run() {
+    task.current?.abort();
+    const controller = new AbortController();
+    task.current = controller;
     show(true);
     setState('Analyzing…');
     try {
       const snapshot = engine.snapshot();
       await new Promise((resolve) => setTimeout(resolve, 30));
-      setReport(analyze(await snapshot));
+      const result = await runAnalysis(await snapshot, controller.signal);
+      if (controller.signal.aborted) return;
+      setReport(result);
       setState('');
     } catch {
+      if (controller.signal.aborted) return;
       setState('Analysis failed. Retry Analyze Session.');
     }
   }
   const s = engine.totals;
   const live = engine.recording;
-  let rows = diagnostics ? [] : engine.requests;
+  let rows = tab !== 'Requests' ? [] : engine.requests;
   if (affected) rows = rows.filter((r) => affected.has(r.id));
   if (query || method || status) rows = rows.filter((r) => matches(r, query, method, status));
   if (sort) rows = [...rows].sort((a, b) => compare(a, b, sort));
@@ -73,8 +99,10 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
           Stop recording
         </button>
         <button
-          disabled={busy}
           onClick={() => {
+            task.current?.abort();
+            setScope(undefined);
+            setFocus(undefined);
             setReport(undefined);
             filter(undefined);
             setState('');
@@ -105,16 +133,19 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
         </span>
       </section>
       <nav aria-label="Views">
-        <button aria-pressed={!diagnostics} onClick={() => show(false)}>
+        <button aria-pressed={tab === 'Requests'} onClick={() => show(false)}>
           Requests
         </button>
         <button aria-pressed={diagnostics} onClick={() => show(true)}>
           Diagnostics{report && report.total !== s.count ? ' · Outdated' : ''}
         </button>
-        <button disabled={busy || !s.count} onClick={run}>
-          Analyze Session
+        <button aria-pressed={tab === 'Waterfall'} onClick={() => setTab('Waterfall')}>
+          Waterfall
         </button>
-        {!diagnostics && affected && (
+        <button disabled={!s.count} onClick={run}>
+          {busy ? 'Restart analysis' : 'Analyze Session'}
+        </button>
+        {tab === 'Requests' && affected && (
           <button
             onClick={() => {
               filter(undefined);
@@ -124,22 +155,33 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
             Remove affected filter ×
           </button>
         )}
+        {diagnostics && focus && <button onClick={() => setFocus(undefined)}>All findings</button>}
       </nav>
-      {diagnostics ? (
+      {tab === 'Waterfall' ? (
+        <Waterfall
+          key={s.count ? 'active' : 'empty'}
+          rows={engine.requests}
+          report={report}
+          scope={scope}
+          clearScope={() => setScope(undefined)}
+          inspect={inspect}
+          finding={(id) => {
+            setFocus(id);
+            setTab('Diagnostics');
+          }}
+        />
+      ) : diagnostics ? (
         <Diagnostics
-          key={report?.elapsed}
+          key={focus ?? report?.elapsed}
+          focus={focus}
+          waterfall={(ids) => {
+            setScope(new Set(ids));
+            setTab('Waterfall');
+          }}
           state={state}
           report={report}
           count={s.count}
-          view={(ids) => {
-            filter(new Set(ids));
-            go(0);
-            setQuery('');
-            setMethod('');
-            setStatus('');
-            select(undefined);
-            show(false);
-          }}
+          view={inspect}
         />
       ) : (
         <>
@@ -225,7 +267,18 @@ export function App({ listen }: { listen: ConstructorParameters<typeof Capture>[
                 </div>
               )}
             </div>
-            {selected && <Details row={selected} close={() => select(undefined)} />}
+            {selected && (
+              <Details row={selected} close={() => select(undefined)}>
+                <button
+                  onClick={() => {
+                    setScope(new Set([selected.id]));
+                    setTab('Waterfall');
+                  }}
+                >
+                  Show in Waterfall
+                </button>
+              </Details>
+            )}
           </article>
         </>
       )}

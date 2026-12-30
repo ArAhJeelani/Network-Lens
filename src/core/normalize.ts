@@ -22,7 +22,10 @@ export function normalize(e: Entry): NetworkRequest | null {
   const r = e.response;
   const status = r?.status;
   const timing = (key: Phase) => metric(e.timings?.[key]);
-  const start = Date.parse(e.startedDateTime ?? '');
+  const stamp = e.startedDateTime ?? '';
+  // Date.parse truncates ISO fractions after milliseconds.
+  const fraction = /T\d\d:\d\d:\d\d\.\d{3}(\d+)/.exec(stamp)?.[1];
+  const start = Date.parse(stamp) + (fraction ? Number('0.' + fraction) : 0);
   const token = (s?: string) => (s && /^[\w.+-]+$/.test(s) ? s : null);
   const mime = r?.content?.mimeType?.split(';')[0]?.trim();
   return {

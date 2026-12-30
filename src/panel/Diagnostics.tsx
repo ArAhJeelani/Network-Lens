@@ -8,11 +8,15 @@ export function Diagnostics({
   count,
   state,
   view,
+  waterfall,
+  focus,
 }: {
   report: Report | undefined;
   count: number;
   state: string;
   view: (ids: string[]) => void;
+  waterfall?: (ids: string[]) => void;
+  focus?: string | undefined;
 }) {
   const [severity, setSeverity] = useState(''),
     [category, setCategory] = useState('');
@@ -25,7 +29,10 @@ export function Diagnostics({
       </div>
     );
   const rows = report.findings.filter(
-    (f) => (!severity || severity === f.severity) && (!category || category === f.category),
+    (f) =>
+      (!focus || focus === f.id) &&
+      (!severity || severity === f.severity) &&
+      (!category || category === f.category),
   );
   const total = (key: string) =>
     report.byCategory
@@ -80,7 +87,7 @@ export function Diagnostics({
           </div>
         )}
         {rows.slice(0, limit).map((f) => (
-          <details key={f.id}>
+          <details key={f.id} open={focus === f.id || undefined}>
             <summary>
               <b data-level={f.severity}>{f.severity}</b> · {f.category} · {f.title}
               <small>
@@ -105,6 +112,9 @@ export function Diagnostics({
               <b>Investigate</b> {f.recommendation}
             </p>
             <button onClick={() => view(f.requestIds)}>View affected requests</button>
+            {waterfall && (
+              <button onClick={() => waterfall(f.requestIds)}>Open in Waterfall</button>
+            )}
           </details>
         ))}
         {rows.length > limit && (

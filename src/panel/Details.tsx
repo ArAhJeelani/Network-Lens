@@ -1,6 +1,14 @@
 ﻿import { phases, type NetworkRequest } from '../core/types';
 import { duration, size } from '../core/view';
-export function Details({ row: r, close }: { row: NetworkRequest; close: () => void }) {
+export function Details({
+  row: r,
+  close,
+  children,
+}: {
+  children?: React.ReactNode;
+  row: NetworkRequest;
+  close: () => void;
+}) {
   const fields = {
     URL: r.url,
     Hostname: r.hostname,
@@ -11,6 +19,8 @@ export function Details({ row: r, close }: { row: NetworkRequest; close: () => v
     'MIME type': r.mimeType,
     'Request ID': r.id,
     Started: r.startedAt === null ? null : new Date(r.startedAt).toISOString(),
+    'Cache evidence': r.cached ? 'Reported' : '—',
+    'Network failure': r.networkFailure ? 'Reported' : '—',
     Decoded: size(r.decodedSize ?? null),
     'Response body': size(r.bodySize),
     Transferred: size(r.transferSize),
@@ -22,6 +32,7 @@ export function Details({ row: r, close }: { row: NetworkRequest; close: () => v
         <strong>Request details</strong>
         <button onClick={close}>Close</button>
       </header>
+      {children}
       <dl>
         {Object.entries(fields).map(([k, v]) => (
           <div key={k}>

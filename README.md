@@ -85,4 +85,30 @@ Edit defaults in config.ts and rebuild to change the extension. Use ascending du
 - Frequency merges overlapping bursts of 5 in 2 s, 10 in 5 s or 30 in 30 s. Four or more starts at mean intervals of at least 100 ms with gaps within 10% of the mean suggest polling. Pagination can trigger frequency checks. Only evidence of a failure converts a missing status into a network finding. Three repeated matching 5xx responses default to Critical.
 - Ranking uses severity, confidence, affected count (occurrence frequency), known transfer bytes, maximum duration and stable finding ID, in that order. Larger measured values rank first, unavailable values last. Confidence concerns the observed pattern. Recommendations are hypotheses.
 
-Run `npm run benchmark` for seeded measurements at 100 to 50,000 rows. See [BENCHMARKS.md](BENCHMARKS.md) for methodology and results. Large reports run synchronously after the progress state appears. Phase 3 should profile browser responsiveness and calibrate thresholds with representative recordings.
+Run `npm run benchmark` for seeded measurements at 100 to 50,000 rows. See [BENCHMARKS.md](BENCHMARKS.md) for methodology and results. The panel runs diagnostics for 5,000 or more rows in a local worker.
+
+## Phase 3 · Waterfall
+
+Record in DevTools and switch to **Waterfall**. Each line represents a completed request. All bars share one time origin, the earliest known start across all recorded navigations. Timing overlap shows concurrency. It cannot establish a dependency.
+
+- **Fit** tracks the full recording. **Reset** also returns to the first row. Zoom using + and −, or Ctrl/Command + wheel over the chart. Drag horizontally, Shift + wheel or use the left/right keys to pan. Manual movement pauses live follow. Live follow tracks the latest rows and right edge at the current scale.
+- Focus the chart and use up/down to inspect rows, Escape to close details and Home to fit. Labels are keyboard buttons with text descriptions. Hover a bar for timing details. Open **View in Requests** to isolate its ID. The request details in Requests also link back to Waterfall.
+- Search sanitized URLs. Expand **Filters** for method, status class, domain substring, resource type, minimum milliseconds, minimum transferred bytes, category and findings only. Clear filters also removes any scope inherited from a finding. Timing and scale use the full recording even while filtering.
+- Run **Analyze Session**, then open a finding in Waterfall or enable overlays. Letters indicate category and color indicates the highest ranked severity. An outdated report covers only the earlier snapshot. Analyze again to include newer requests.
+- Gray spans have unresolved phase positions. TLS is included in connection time and is drawn separately only where it fits. Tiny measured intervals use a two-pixel marker. A question mark means no duration. Rows without timestamps are listed last without a timeline position. See details for exact available metadata.
+
+### Rendering and verification
+
+The pure timeline helpers in src/waterfall provide bounds, filtering, zoom, virtualization and indexed associations. The renderer uses a viewport-sized Canvas 2D backing store scaled for device pixel ratio. React draws only nearby label buttons and controls. No chart library is needed. Capture still batches notifications. The time index sorts new arrivals and merges them into the overlapping suffix. Switching away unmounts the chart and resets local zoom and filters. Analysis runs only on demand. A dedicated local module worker handles large snapshots, including cancellation on clear, restart and unmount. No worker or synthetic data is loaded from an external origin.
+
+After installing dependencies and Google Chrome, run these from the root.
+
+```sh
+npm test
+npm run build
+npm run benchmark
+npm run benchmark:browser -- --check
+npm run benchmark:browser
+```
+
+The browser suite uses Playwright Core and installed Chrome, bundles its own synthetic entry with Vite and fulfills requests from local build files. It does not install the extension or access a live site. The check command skips timing loops. Both browser commands refresh the [wide](screenshots/waterfall-1280.png), [narrow](screenshots/waterfall-420.png) and [short](screenshots/waterfall-1160.png) screenshots. Synthetic fixtures are excluded from dist. See [ACTIONS.md](ACTIONS.md) for manual work and [BENCHMARKS.md](BENCHMARKS.md) for measurement limits.
