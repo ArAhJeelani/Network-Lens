@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "NetworkLens",
+  "name": "Network Lens",
   "version": "0.1.0",
-  "description": "Find out why a page is slow: request waterfall, automatic bottleneck detection, and before/after comparison.",
+  "description": "Inspect completed HTTP requests, transfer sizes and timings locally in DevTools.",
   "minimum_chrome_version": "110",
   "devtools_page": "devtools.html",
   "icons": {
@@ -11,3 +11,4 @@
     "128": "icons/icon-128.png"
   }
 }
+

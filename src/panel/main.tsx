@@ -1,11 +1,10 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { syncTheme } from './theme';
-import './styles.css';
-
-syncTheme();
-
-const root = document.getElementById('root');
-if (!root) throw new Error('Missing #root element');
-createRoot(root).render(<StrictMode><App /></StrictMode>);
+﻿import {StrictMode} from 'react'
+import {createRoot} from 'react-dom/client'
+import {App} from './App'
+import './styles.css'
+const event=chrome.devtools.network.onRequestFinished
+createRoot(document.getElementById('root')!).render(<StrictMode><App listen={receive=>{
+ const listener=(request:chrome.devtools.network.Request)=>receive(request as Parameters<typeof receive>[0])
+ event.addListener(listener)
+ return ()=>event.removeListener(listener)
+}}/></StrictMode>)
