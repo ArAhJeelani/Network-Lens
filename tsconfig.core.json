@@ -1,0 +1,7 @@
+{
+  // Compiles src/core without Chrome or Node types, so any use of `chrome.*`
+  // in the analysis code is a build error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src/core"]
+}
