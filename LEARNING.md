@@ -196,3 +196,101 @@ A Web Worker is a separate JavaScript execution environment. It cannot directly 
 **Interview question.** Can clearing the UI alone stop an old report from appearing? No. Cancel the job and check its signal again before committing a result.
 
 **Measuring what a user experiences.** Run npm run benchmark:browser after npm ci with Chrome installed. scripts/browser.mjs supplies the local page in tests/browser.html. tests/browser.tsx creates real React and Canvas views from the seeded fixtures. tests/waterfall.test.ts isolates mathematical and cancellation edge cases. The browser measures a two-frame update proxy described in BENCHMARKS.md. P95 is the value near the slowest five percent after sorting timings. With 61 samples the interpolated rank is 0.95 × 60 = 57, the 58th value. An average can hide these occasional slow frames. Physical display presentation and a real DevTools session still require separate verification.
+
+# Phase 4 · Saving evidence and comparing changes
+
+Think about two experiments. You record a product page, change the image sizes and record the same page again. The first recording is the baseline. The second is the candidate. We want to know which observations changed, whether the change crossed a tolerance and which requests deserve a closer look.
+
+```mermaid
+flowchart TD
+  Live[Live recording] -->|Save Session| Preview[Sanitized snapshot preview]
+  Preview -->|Explicit Save| DB[(Local IndexedDB)]
+  DB --> History[Session metadata]
+  History -->|Choose A and B| Worker[Comparison worker]
+  DB -->|Two request sets| Worker
+  Worker --> Groups[Endpoint groups]
+  Groups --> Stats[Measurements and changes]
+  Stats --> UI[Compare table and budgets]
+  UI --> Reports[Local report preview]
+  UI --> Inspect[Historical requests and waterfall]
+```
+
+## 1. Snapshots and safe serialization
+
+**Problem.** Ordinary JavaScript variables live in memory. Closing the panel loses the live array. Assigning saved = live only creates another name for the same array. A later push could accidentally change what you thought you saved.
+
+**Better approach.** Capture.snapshot takes a slice at the instant the user asks to save. It resolves pending identity comparisons for that slice. The normalized rows are read-only by design. src/storage/serialization.ts then constructs independent row objects from allowed fields, including fresh timing objects. This is serialization in the broader sense of representing application data in a form suitable for storage. IndexedDB copies structured values directly. JSON serialization is only needed for a text report.
+
+**Example and walkthrough.** Suppose the live list has two requests when Save Session opens. A third finishes while you enter your notes. Only the original two reach the preview. If they shared an HMAC tag, ordinal assigns them the same local number. The number means equal within this recording. It carries no key or reusable digest. Different sessions both start numbering at one, so comparing these numbers would be incorrect. The same remapping lets optional diagnostic references point to saved rows without storing their original request IDs.
+
+The serialized URL is rebuilt from origin and masked pathname. An encoded email such as name%40example.test is decoded for inspection, then replaced. The stricter option also hides longer numeric identifiers. Header fields, bodies and the original query are never copied. core/normalize.ts only records whether query information was removed. core/capture.ts tracks the start and stop clock, including across resumed capture. Save.tsx shows the preview. For at least 5,000 rows, storage/prepare.worker.ts accepts batches, constructs the snapshot and returns one preview page at a time. Only the explicit save message writes to IndexedDB.
+
+**Cost and mistake.** Copying n rows takes O(n) space and linear work in the input length. Sorting known durations for the saved median and P95 adds O(n log n) time. Spreading an entire raw request and deleting a few familiar secrets would copy new or unfamiliar sensitive fields.
+
+**Interview question.** Is a shallow copy enough? It protects the list structure. It does not protect mutable nested objects. That is why the serializer constructs a new timing object too.
+
+## 2. IndexedDB, transactions and indexes
+
+**Problem.** Persistent data outlives the current page. A naive implementation might put every recording into one localStorage string. localStorage is synchronous, stores strings and would require parsing and rewriting a large collection to change one name.
+
+**Better approach.** IndexedDB is an asynchronous browser database of key-value collections called object stores. Think of sessions as a catalogue, records as the books and settings as the preferences. Each book and its catalogue entry share a key. An index is an additional ordering of keys that supports lookups by a different field. The created index lets list retrieve metadata in creation order. The panel reverses this order for recent first.
+
+**Example.** With 100 recordings of 10,000 rows each, opening history loads 100 summaries rather than one million requests. Opening one recording fetches one summary and one array of 10,000 rows. The repository uses a whole session as the request batch. It does not start 10,000 separate transactions.
+
+**Walkthrough.** In storage/database.ts, openDatabase supplies a database version. A migration is code that changes the structure while preserving earlier values. The oldVersion checks create the original two stores for version 1 and add settings for version 2. A fresh installation runs both steps. The database version is separate from the saved data schema and analysis engine version.
+
+A transaction is a unit of work that either commits or rolls back. Repository.save adds the metadata and rows inside the same read-write transaction. If adding the second half fails, the first half is rolled back. The write helper waits for transaction completion. A successful first request alone would be too early to report success. edit reads and updates metadata inside one transaction. erase removes both keys. retain walks the date index and checks age, pinned status and baseline status. The default policy is manual.
+
+**Cost and mistake.** For h sessions, listing, scanning and materializing metadata costs O(h) work and space, plus up to O(h log h) for UI sorting. Index access avoids loading request bodies of other recordings. There is no guarantee about exact IndexedDB implementation costs. Saving or loading an n-row bundle still copies O(n) data. Never await unrelated network or timer work in the middle of a transaction, since it can become inactive.
+
+**Interview question.** Does a successful save make a permanent backup? No. A browser can clear local data. An extension uninstall or profile change can also make it unavailable.
+
+## 3. Matching requests across recordings
+
+**Problem.** Request 17 in one recording could be a script and request 17 in another could be an image. A random capture ID and an HMAC scoped to one session do not identify a resource across builds. A nested loop checking every pair would perform 100 million comparisons on two 10,000-row lists.
+
+**Improvement.** A composite key combines multiple observations. comparison/matching.ts uses a Map keyed by an encoded tuple containing method, origin plus path, and resource type. The runtime uses hashing to locate a likely bucket quickly and checks key equality. A JSON tuple avoids accidental collisions from inserting a separator into a string.
+
+**Worked example.** The baseline calls GET /items three times. The candidate calls it twice and POST /items once. The GET bucket has counts 3 and 2. The POST bucket has counts 0 and 1. No GET is arbitrarily paired with a particular candidate call. A query-presence flag downgrades matching to endpoint aggregation. Different pages can share one visible path. Masked identifiers or missing structural fields produce ambiguity.
+
+A configured GET /users/:id pattern matches one nonempty segment at that location. Without the pattern, 123 and 456 stay separate. Fingerprint grouping is opt-in for script and stylesheet filenames. Removing every number would incorrectly merge /v1 and /v2. Even equal visible fields cannot establish identical response contents.
+
+**Cost and trap.** Expected O(n + m) time and space before sorting with bounded URL lengths and a fixed pattern list. With p patterns and path length L, matching can take O((n + m) × (p + 1) × L). A pattern that is too broad can hide regressions by pooling unrelated calls.
+
+**Interview question.** Why do repeated endpoints need distributions? Arrival order changes with concurrency. Comparing medians of groups avoids inventing one-to-one relationships.
+
+## 4. Diffs, quality and regression rules
+
+**Problem.** A diff describes what changed between two inputs. Reporting every numerical difference as a regression would produce many false alarms.
+
+**Implementation.** comparison/types.ts describes saved metadata, signals, rules and profiles. aggregation.ts builds per-row diagnostic associations and summarize sorts the known durations, counts outcomes and tracks coverage. engine.ts runs matching, summarizes each side per group, then computes session and resource-level changes. It records quality warnings for different conditions, small samples and missing observations.
+
+**Example.** Going from 80 to 100 requests gives 100 − 80 = +20 and 20 / 80 × 100 = +25%. Going the other way gives −20%, because the denominator changed. Going from zero to three failures is three new failures. A percentage would require division by zero and is unavailable. Zero to zero is unchanged. Missing data is different again. A partially reported 20 KB could hide another megabyte. The engine keeps the known number and suppresses a misleading difference.
+
+In regression.ts, change checks both the absolute and relative thresholds. Going from 10 requests to 12 is +20% but only two extra requests. Going from 100 to 114 adds 14 but only 14%. Neither crosses both default gates. Going from 100 to 115 reaches both. Ranking uses severity, multiples of the absolute gate and the metric name. Endpoint changes explain what to inspect. A change in P95 is not the sum of changes in endpoint P95s.
+
+**Noise and causality.** Background requests, cache hits, device load and different actions can change the numbers. Seeing slower requests alongside a deployment is a correlation. It cannot distinguish the deployment from a slower network or an overloaded upstream service. Repeat a controlled scenario, compare several runs and investigate the timing breakdown. More requests may deliver a valuable feature. The recorded activity interval does not measure when the page became usable.
+
+**Cost and trap.** Let N be total requests, G the number of groups and A the number of request-to-finding links. Aggregation sorts duration arrays for several fixed partitions. Summed across the groups this is at most O(N log N). Ranking a fixed number of metrics with sorted contributor lists adds O(G log G). Expected working space is O(N + A + G). Large numbers of distinct paths increase output size even with the same request count.
+
+**Interview question.** If the median improves but P95 gets worse, is the result contradictory? No. Typical requests can improve while the slowest group deteriorates.
+
+## 5. Budgets and the interface
+
+**Problem.** A candidate can be better than the baseline yet still exceed the product's target. A regression is a change. A budget is an independent maximum.
+
+**Example.** A 700,000-byte transfer against a 500,000-byte limit is 200,000 over and uses 140% of the budget. Exactly 500,000 passes. At a zero error limit, one error fails but percent used is undefined. An unavailable measurement is insufficient data.
+
+**Implementation.** evaluate in aggregation.ts checks an enabled profile. Budgets.tsx manages named limits, including the optional mobile example. It leaves blank limits unset. A straightforward version would perform a new database read for every limit. This version passes one in-memory session and uses a fixed set of scans plus sorting for API latency. Worst-case work with the current fixed budgets is O(N log N), space O(N). Never use a fallback of zero for missing transfer size or a missing diagnostic report.
+
+**Interview question.** Can a 20% improvement still fail? Yes. Reducing a 1 MB payload to 800 KB still exceeds a 500 KB budget.
+
+App.tsx holds live and historical state separately. Sessions.tsx manages metadata pages, retention and pair selection. performance/compare.ts starts and cancels jobs. performance/comparison.worker.ts opens the local database, reads two IDs and optionally recomputes diagnostic signals in memory. Sending IDs avoids cloning two full request lists from React. ComparisonTable.tsx shows zero-based paired bars, warnings, rankings and paginated results. Selecting a group returns the matching side's IDs to the existing request filter. Waterfall.tsx can reuse a relative zoom window between saved recordings. sessions.css handles narrow controls and scrollable data tables.
+
+## 6. Exports, measurements and tests
+
+**Problem.** Dumping every internal object could leak identity fields and generate unsafe spreadsheet cells. reports/export.ts selects measurements, masks paths again, avoids request IDs and emits a versioned JSON object, CSV rows or Markdown. Report.tsx previews reports and handles local downloads. For CSV a comma stays inside quotes and an embedded quote is doubled. Formula-like strings get a leading apostrophe. Markdown output escapes markup. Numeric negative differences remain numeric. Serialization takes O(output length) time and memory. Large exports may temporarily block rendering.
+
+**Interview question.** Does quoting CSV prevent spreadsheet formulas? No. A spreadsheet can still interpret a quoted cell beginning with an equals sign as a formula.
+
+tests/pairs.ts generates reproducible changes from seed 73. tests/comparison.bench.ts measures matching, aggregation and regression separately. tests/comparison.test.ts checks arithmetic, missing data, grouping, budgets and exports. tests/persistence.test.ts uses fake-indexeddb to reproduce migration and rollback cases cheaply. scripts/sessions.mjs drives Chrome through the complete UI and reloads the test page. tests/storageBench.tsx measures the real database and rendering via scripts/browser.mjs. The stopwatch runs through the database completion callback, not just the call that queued the write. Preparing synthetic input is timed separately. Two frame callbacks give a visual scheduling estimate. Generalizing from one machine, a small catalogue or a handful of repeated paths would be a mistake.

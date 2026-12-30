@@ -22,3 +22,22 @@
 - [x] Exercised Chrome Canvas with synthetic rows, including the 50,000-row stress run.
 - [x] Inspected narrow, wide and short synthetic screenshots.
 - [x] Documented benchmark results and limitations separately from manual work.
+
+## Phase 4 engineering verification
+
+- [x] Implemented local opt-in snapshots, history, retention, comparison, budgets and report previews.
+- [x] Exercised persistence across an isolated Chromium page reload using real IndexedDB and synthetic requests.
+- [x] Measured seeded pair comparison, IndexedDB operations, rendering and diagnostic-worker reuse.
+- [x] Inspected wide, short and narrow comparison screenshots.
+
+## Phase 4 outstanding manual validation and follow-up
+
+- [ ] Verify persistent storage after closing and reopening Chrome DevTools.
+- [ ] Test a real Ijabah before-and-after comparison.
+- [ ] Validate endpoint matching manually, including parameterized routes and build assets.
+- [ ] Review stored data for privacy with representative, non-secret examples.
+- [ ] Verify exported reports contain no sensitive information before sharing.
+- [ ] Validate performance budgets against real recordings.
+- [ ] Test large saved session collections and quota pressure.
+- [ ] Investigate Web Worker serialization overhead in live DevTools, building on the synthetic reuse trial.
+- [ ] Verify comparison accuracy against known controlled changes in a real application.

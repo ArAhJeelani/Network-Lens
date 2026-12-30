@@ -112,3 +112,49 @@ npm run benchmark:browser
 ```
 
 The browser suite uses Playwright Core and installed Chrome, bundles its own synthetic entry with Vite and fulfills requests from local build files. It does not install the extension or access a live site. The check command skips timing loops. Both browser commands refresh the [wide](screenshots/waterfall-1280.png), [narrow](screenshots/waterfall-420.png) and [short](screenshots/waterfall-1160.png) screenshots. Synthetic fixtures are excluded from dist. See [ACTIONS.md](ACTIONS.md) for manual work and [BENCHMARKS.md](BENCHMARKS.md) for measurement limits.
+
+## Phase 4 · Saved recordings and comparisons
+
+1. Start a live recording. Perform one repeatable scenario and stop. **Analyze Session** is optional. A current analysis contributes diagnostic evidence. If missing or stale, the saved session explicitly records that no diagnostic snapshot is available.
+2. Choose **Save Session**. This freezes the current request list while you fill out the dialog. Name it, enter optional conditions and version, and mark the first recording as a baseline. Browser, cache, network, scenario, environment and device are manual labels. Check the preview, including URLs, then choose **Save**. No automatic recording persistence is enabled.
+3. Clear the live recording and repeat the same interaction on the second build. Save under a different name. In **Sessions**, use **Edit** to rename, change notes, pin, or toggle baseline status. Search, filter by tag, origin or UTC date, and sort the 30-row pages. **Report** previews a single recording summary.
+4. Open a saved name, Waterfall or Diagnostics. The saved banner identifies which data is displayed. Choose **Analyze Session** to recompute details for that recording. **Return to live** restores the unsaved recording. Active live capture continues separately.
+5. Choose **Use baseline** and **Use candidate**, or pick both in **Compare**. Optionally choose a budget, adjust thresholds or configure route patterns. Choose **Compare sessions**. The first bar in a pair is the baseline and the second is the candidate. Both start at zero and share the same maximum within that pair. Each pair has its own scale.
+6. Review comparison quality first. Expand overview, regressions, improvements, resource/domain totals, budgets or largest changes. Search, filter and sort the 50-row endpoint pages. Select a row and open its affected requests on either side. From Compare, switch between the two waterfalls. Manual zoom and relative start are retained where the other timeline permits. **Reanalyze both** applies today's settings in memory without changing the saved snapshots.
+7. **Export report** previews versioned JSON, CSV or Markdown before local download. Markdown can also be copied. CSV uses milliseconds, bytes, quoted fields, formula-prefix protection and NA for missing values. The Markdown report limits the changed endpoint list to 25. The detailed files contain all groups regardless of the current UI filter. Review every export before sharing.
+
+### Storage and privacy
+
+IndexedDB database NetworkLens version 2 holds three stores. Sessions are keyed by random ID with a creation-time index. One separate records entry per ID contains the normalized rows and optional category-to-row associations. Settings holds retention and budget profiles. The saved data format is version 1. Writes and deletions commit both halves together. A failed or unavailable database leaves live capture available. Browser data removal, extension uninstall, profile changes or storage eviction can make recordings unavailable. This is local storage, not a backup.
+
+Storage estimates cover the browser origin. The largest list ranks by request count. Default retention is manual. The 7, 30 or 90-day policies require confirmation, run immediately and on subsequent history refreshes, and exclude pinned or baseline sessions. Explicit deletion, including clear history, can remove protected sessions after confirmation. Clearing history preserves preferences.
+
+Only sanitized rows enter snapshots. Queries, fragments, credentials, headers, cookies, bodies, raw navigation IDs, HMACs and keys are omitted. A boolean records query presence. Fresh local row numbers, navigation numbers and equality classes preserve within-session duplicate evidence without permitting cross-recording identity matches. Masking covers email-like path segments, UUIDs, opaque tokens, malformed encodings and recognized secret paths. Extra redaction also masks runs of four digits or 16 identifier characters. Export paths use that stricter policy. Hostnames, short identifiers, timing data and user-written labels can still identify people or systems. Do not enter secrets or use this tool as a credential scanner. Check the preview for site-specific identifiers. Redaction may collapse distinct paths.
+
+### Comparison rules
+
+The synchronous entry point is compareSessions in src/comparison/engine.ts. Its arguments are normalized saved sessions and optional settings. The panel executes it in a local worker that receives session IDs and loads only the selected pair. The independent engine contains no storage or UI imports.
+
+- Match method, canonical origin including non-default port, sanitized pathname and resource type. Exact observable means these fields agree. It makes no claim about hidden headers or response identity. Hidden queries lower confidence to endpoint aggregation. Missing key fields and redacted paths are ambiguous. Numbers stay intact unless an explicit method-qualified pattern such as GET /users/:id matches. Optional build grouping handles hexadecimal suffixes of 6–32 characters before .js or .css on the appropriate resource types.
+- Group repeated observations and compare their distributions. Total requests, successes, failures, network failures, redirects, known transfers, mean, median, P75, P95, P99, HTTP errors, error rate, activity span and diagnostic counts are available. Times use milliseconds. HTTP rate is a percentage of requests when status coverage permits. Rate differences are percentage points. Activity span runs from the earliest observed start to the latest known finish. Recording duration includes pauses. Neither measures page load time.
+- The default absolute and relative thresholds are 5 requests and 15%, 100,000 bytes and 15%, 50 ms median and 20%, 100 ms P95 and 20%, one HTTP or confirmed network failure, any higher HTTP error rate, and three additional suspected duplicate requests. Both thresholds must be met, including equality. From zero the absolute rule applies and percent is undefined. The same tolerances apply to reductions. Small changes retain their numeric difference and are classified unchanged within tolerance. Changing context-only metrics without rules are inconclusive. Incomplete totals show evidence without a delta.
+- High severity includes increased HTTP errors or rates and changes at least three times the absolute threshold, using a minimum divisor of one. Other regressions are medium. Rank by severity, magnitude and metric. Endpoint contributions describe observed changes. Percentile deltas cannot be summed. Small samples, different conditions, changed settings or durations differing by over 25% deserve scrutiny. One pair is insufficient to establish significance, cause or waste.
+- In **Sessions → Performance budgets**, name a profile, enter maximums and save. Blank limits are omitted. Use zero for zero tolerance. Enable, edit or delete profiles there. Check a saved recording directly or choose an enabled profile for a comparison's candidate. The optional mobile example is illustrative. Missing measurements cannot pass. API latency uses fetch, XHR or JSON labels. Small or mislabelled samples can distort estimates.
+
+### Validation commands
+
+Run npm ci first. Install Google Chrome for the Playwright checks.
+
+```sh
+npm test
+npm run typecheck
+npm run lint
+npm run build
+npm run benchmark:comparison
+npm run benchmark:storage
+npm run benchmark:storage -- --check
+npm run benchmark
+npm run benchmark:browser
+```
+
+The storage command exercises real Chrome IndexedDB in an isolated local test origin. The check-only option skips repeated measurements. See [the wide report](screenshots/compare-1280.png), [narrow layout](screenshots/compare-420.png), [bottom dock](screenshots/compare-1160.png), [benchmarks](BENCHMARKS.md) and [open verification tasks](ACTIONS.md).
