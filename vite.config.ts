@@ -11,5 +11,5 @@ export default defineConfig({
       input: { devtools: 'devtools.html', panel: 'panel.html' },
     },
   },
-  test: { include: ['tests/**/*.test.{ts,tsx}'] },
+  test: { pool: 'threads', include: ['tests/**/*.test.{ts,tsx}'] },
 });

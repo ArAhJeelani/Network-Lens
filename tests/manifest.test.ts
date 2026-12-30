@@ -5,7 +5,12 @@ const manifest = JSON.parse(readFileSync('public/manifest.json', 'utf8'));
 
 it('requests no permissions and no host access', () => {
   expect(manifest.manifest_version).toBe(3);
-  for (const key of ['permissions', 'optional_permissions', 'host_permissions', 'content_scripts']) {
+  for (const key of [
+    'permissions',
+    'optional_permissions',
+    'host_permissions',
+    'content_scripts',
+  ]) {
     expect(manifest).not.toHaveProperty(key);
   }
 });
