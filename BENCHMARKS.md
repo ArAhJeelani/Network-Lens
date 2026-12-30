@@ -89,3 +89,59 @@ Same Node methodology as Phase 2. A preliminary run before editing measured 74.3
 |    1,000 |      9.61 |  20.68 |    104,105 |
 |   10,000 |     72.31 |  88.57 |    138,293 |
 |   50,000 |    423.55 | 512.62 |    118,049 |
+
+## Phase 4 · Saved sessions and comparisons
+
+Measured December 30, 2026 on the same Windows 10.0.26300 Snapdragon X X126100 system with 8 logical processors, 16 GiB RAM, Node 26.13.1 and Chrome 159.0.8154.113. Commands run from the repository root after npm ci. All inputs are synthetic. Times are milliseconds unless specified. Percentiles use the existing interpolated estimator.
+
+### Comparison engine
+
+Run npm run benchmark:comparison. tests/pairs.ts uses seed 73 and deterministic index-based changes. Each pair contains untouched observations, 5% and 70% duration reductions, fourfold delays, fivefold transfer increases, missing sizes, a removed route, new routes, a frequent route and ambiguous masked paths. Session preparation and generation are excluded. The engine runs three warm-ups and 15 measured comparisons per size. A separate identical-session check runs once per size. These pairs have no diagnostic snapshots or enabled budgets. Timings exclude worker startup, database reads, UI and optional reanalysis.
+
+| Rows per side | Generation | Match median / P95 | Aggregate median / P95 | Rules median / P95 | Total median / P95 | Combined rows/s |
+| ------------: | ---------: | -----------------: | ---------------------: | -----------------: | -----------------: | --------------: |
+|           100 |       3.87 |        0.23 / 0.32 |            0.59 / 0.98 |        0.07 / 0.12 |        0.91 / 1.33 |         219,780 |
+|         1,000 |      14.53 |        1.54 / 2.38 |            3.06 / 4.91 |        0.05 / 0.10 |        4.59 / 6.63 |         435,730 |
+|        10,000 |     132.44 |      13.83 / 15.96 |          28.79 / 34.20 |        0.09 / 0.17 |      42.57 / 49.45 |         469,814 |
+|        50,000 |     564.80 |     83.03 / 129.14 |        198.67 / 246.86 |        0.15 / 0.28 |    281.33 / 376.22 |         355,454 |
+
+The 150 ms and 750 ms median targets were met at 10,000 and 50,000 per side. Identical checks took 1.54, 4.53, 41.90 and 334.80 ms. Node heap changes across the 15 runs in ascending size order were approximately +1.51, −4.96, +0.03 and +17.46 MiB. These values include normal garbage collection and are neither peaks nor leak estimates. Median stage times need not sum to the median total. Aggregation and percentile sorts dominate the larger runs. A workload containing tens of thousands of unique endpoints would produce a much larger result.
+
+### Real Chrome IndexedDB
+
+Run npm run benchmark:storage. Playwright supplies the local production-mode test bundle at an isolated localhost origin. The storage test first performs a real page reload and exercises saving, restoring the unsaved live view, swapping, reanalysis, filtering, navigation, three downloads, deletion, the 10,000-row save worker and a named budget. It does not install the extension. Storage tests below use a prebuilt snapshot and the repository directly, two warm-ups and eleven retained iterations. Measurements include the atomic write through completion and reading the full row batch on load. They exclude signing, snapshot creation, preview, user input and time spent in the save dialog. Listing reads a small catalogue containing the synthetic saved recordings and a single benchmark entry. Test collections with thousands of sessions separately.
+
+|   Rows | Save median / P95 | Load median / P95 | List median / P95 | Delete median / P95 |
+| -----: | ----------------: | ----------------: | ----------------: | ------------------: |
+|    100 |       0.90 / 1.30 |       0.70 / 1.00 |       0.60 / 0.85 |         0.60 / 0.75 |
+|  1,000 |       3.50 / 3.85 |       3.00 / 3.45 |       0.60 / 0.75 |         0.50 / 0.70 |
+| 10,000 |     30.10 / 32.40 |     25.40 / 27.40 |       0.70 / 0.85 |         1.00 / 7.65 |
+| 50,000 |   157.90 / 163.00 |   126.90 / 145.75 |       0.70 / 0.80 |         3.60 / 8.50 |
+
+Both 10,000-row repository targets were met, under 1,000 ms for save and 500 ms for load. Generating both sessions took 2.6, 16.2, 129.3 and 681.9 ms respectively. Snapshot preparation and writing run in a separate worker in the panel from 5,000 rows onwards. Large loads and exports can still occupy the main thread.
+
+| Rows per side | Endpoint groups | Mount median / P95 | Scroll median / P95 | Long tasks | Longest ms |
+| ------------: | --------------: | -----------------: | ------------------: | ---------: | ---------: |
+|           100 |              73 |        30.6 / 30.8 |        33.4 / 33.45 |          0 |          0 |
+|         1,000 |             132 |       25.6 / 26.15 |         33.4 / 33.5 |          0 |          0 |
+|        10,000 |             146 |        24.9 / 28.3 |        33.4 / 33.45 |          0 |          0 |
+|        50,000 |             146 |       17.8 / 23.25 |         27.1 / 32.5 |         26 |        130 |
+
+Mount uses an already compared result, React commit and two subsequent animation-frame callbacks. Scroll moves the 50-row page by 300 px with the same two-frame proxy. The varying position within a frame affects results. Smaller timings at higher counts are not evidence that more data is faster. The long-task observer covers the entire storage and table loop, including warm-ups. It cannot attribute all 26 stalls to a specific operation.
+
+### Worker reuse experiment
+
+At 10,000 records, one warm-up and seven measured fresh/reused pairs with the same 2,000-row chunks gave fresh worker median / P95 of 134.2 / 137.24 and reused worker 108.7 / 112.57. Reuse lowered median turnaround by about 19% here. This fixed-order experiment includes runtime warm-up and copying. It does not isolate serialization cost or measure idle memory. The production diagnostic client still terminates workers after jobs for cancellation and data lifetime control. The comparison worker instead loads recordings by ID directly. Further testing should isolate result decoding and long-lived worker memory.
+
+### Earlier phase checks
+
+The pre-edit run of npm run benchmark had medians of 1.74, 25.13, 239.47 and 1,346.69 ms. The final rerun and npm run benchmark:browser are below. Machine load varied substantially. No causal speedup can be inferred.
+
+|   Rows | Node analysis median / P95 | Chrome sync median / P95 | Chrome job median / P95 | Waterfall incremental median / P95 | Scroll FPS | Labels |
+| -----: | -------------------------: | -----------------------: | ----------------------: | ---------------------------------: | ---------: | -----: |
+|    100 |                1.07 / 2.33 |                0.4 / 1.0 |               0.5 / 0.8 |                        33.4 / 33.5 |         60 |     31 |
+|  1,000 |              28.95 / 51.46 |                4.4 / 5.3 |               4.3 / 5.1 |                        33.3 / 33.5 |         60 |     31 |
+| 10,000 |              70.42 / 96.80 |              54.1 / 63.8 |           152.4 / 274.9 |                        33.3 / 33.5 |         60 |     31 |
+| 50,000 |            390.29 / 442.72 |            331.8 / 363.2 |         853.5 / 1,014.8 |                        33.3 / 33.6 |         60 |     31 |
+
+The Phase 3 full browser methodology applies. No continuous scroll gap exceeded 25 ms. One 50 ms visualization long task appeared at 50,000. The prior 50 ms P95 incremental target at 10,000 was met. All Chrome checks used real browser APIs with synthetic traffic. No live website, Ijabah or actual DevTools reopening was measured.
