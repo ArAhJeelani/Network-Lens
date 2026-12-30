@@ -3,6 +3,5 @@
   // in the analysis code is a build error.
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": [] },
-  "include": ["src/core", "src/analysis","src/comparison"]
+  "include": ["src/core", "src/analysis", "src/comparison", "src/reports"]
 }
-

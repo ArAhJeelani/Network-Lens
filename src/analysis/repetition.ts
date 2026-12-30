@@ -8,7 +8,7 @@ function groups(rows: readonly Row[], exact: boolean) {
         r.startedAt !== null &&
         (!exact ||
           ((r.method === 'GET' || r.method === 'HEAD') &&
-            !!(r.identity||r.repeatClass) &&
+            !!(r.identity || r.repeatClass) &&
             !!r.navigation &&
             r.status === 200 &&
             !r.cached &&
@@ -18,7 +18,7 @@ function groups(rows: readonly Row[], exact: boolean) {
       JSON.stringify([
         r.navigation,
         endpoint(r),
-        ...(exact ? [r.identity??r.repeatClass, r.mimeType, r.resourceType] : []),
+        ...(exact ? [r.identity ?? r.repeatClass, r.mimeType, r.resourceType] : []),
       ]),
   );
 }
@@ -111,4 +111,3 @@ export const excessive: Detector = (rows, c) => {
   }
   return out;
 };
-

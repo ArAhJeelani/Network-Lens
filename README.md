@@ -47,9 +47,9 @@ See [LEARNING.md](LEARNING.md) for a guided walkthrough.
 
 ## Privacy and limitations
 
-No backend, telemetry, storage, host access or content scripts. Only allowlisted metadata enters the recording. Headers, cookies, bodies, URL credentials, queries and fragments are omitted. Hostnames and paths remain visible and may themselves contain sensitive identifiers. Avoid capturing sites that embed secrets in paths.
+No backend, telemetry, host access or content scripts. IndexedDB keeps explicitly saved sessions and local settings. Only allowlisted metadata enters the recording. Headers, cookies, bodies, URL credentials, queries and fragments are omitted. Hostnames and paths remain visible and may themselves contain sensitive identifiers. Avoid capturing sites that embed secrets in paths.
 
-- Closing DevTools discards the session. Memory grows until clear. Only completed HTTP(S) events delivered by Chrome are included. Missing start times prevent exact boundary checks.
+- Closing DevTools discards unsaved live data. Memory grows until clear. Only completed HTTP(S) events delivered by Chrome are included. Missing start times prevent exact boundary checks.
 - Size means Chrome's reported transfer size. HAR response body size is shown separately. A dash means unavailable. Totals sum known transfers and report missing counts. Average duration excludes unavailable values. HTTP errors cover 400 through 599.
 - The list shows 200 rows per page. The default view follows the newest page. Active filters and sorting recompute on batched updates, which may cost more on large sessions.
 - Automated tests use synthetic inputs. Verify live Chrome integration with the steps above.

@@ -29,7 +29,8 @@ export function normalize(e: Entry): NetworkRequest | null {
   const token = (s?: string) => (s && /^[\w.+-]+$/.test(s) ? s : null);
   const mime = r?.content?.mimeType?.split(';')[0]?.trim();
   return {
-    ...address,queryHidden:e.request?.url?.split('#')[0]?.includes('?')??false,
+    ...address,
+    queryHidden: e.request?.url?.split('#')[0]?.includes('?') ?? false,
     decodedSize: bytes(r?.content?.size),
     cached: !!e._fromCache || status === 304,
     networkFailure: !!r?._error,
@@ -53,4 +54,3 @@ export function normalize(e: Entry): NetworkRequest | null {
     },
   };
 }
-

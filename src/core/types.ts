@@ -4,8 +4,8 @@ export interface NetworkRequest {
   readonly id: string;
   readonly navigation?: string;
   readonly identity?: string;
-readonly queryHidden?: boolean;
- readonly repeatClass?:number;
+  readonly queryHidden?: boolean;
+  readonly repeatClass?: number;
   readonly decodedSize?: number | null;
   readonly cached?: boolean;
   readonly networkFailure?: boolean;
@@ -39,5 +39,3 @@ export interface Entry {
   _resourceType?: string;
   timings?: Partial<Record<Phase, number>>;
 }
-
-

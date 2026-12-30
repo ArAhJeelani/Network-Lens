@@ -1,44 +1,202 @@
-﻿.library{min-height:160px;overflow:auto;flex:1;scrollbar-color:#53565e #202126}
-.library nav{padding:6px 10px}
-.library input[type=checkbox],dialog input[type=checkbox]{min-width:auto;flex:none;vertical-align:middle}
-.library :is(select,input){max-width:230px}
-.library table{table-layout:auto;min-width:100%;width:max-content}
-.library :is(td,th){width:auto!important;text-align:left!important;max-width:340px;padding:6px 10px}
-.library th{z-index:1}
-.library tr{cursor:default}
-.library td button{margin:2px 7px 2px 0;text-decoration:underline;text-underline-offset:3px}
-.library .history td:last-child{white-space:normal;min-width:215px;max-width:245px}
-.library .headline{background:#20242a;border-block:1px solid var(--line);gap:10px 24px}
-.library .headline b{font-size:13px}
-.library .history th:first-child,.library .history td:first-child{position:sticky;left:0;background:#252830;max-width:175px}
-.library .history th:first-child{z-index:2}
-.library small{display:block;color:var(--muted)}
-.library details{overflow:auto}
-.library summary{font-weight:600;color:#d5dbeb}
-.library details button{margin:2px}
-.library p,dialog p{margin:9px;overflow-wrap:anywhere}
-.library .inspect{overflow-wrap:anywhere}
-.library .inspect p{width:100%;margin:0}
-.library .inspect button{margin-right:9px}
-.library .endpoints{overflow:auto;max-height:58vh}
-.library .endpoints tr{cursor:pointer}
-.library .endpoints td:first-child{max-width:340px}
-.library .quality{background:#252529}
-.quality span,.historical,[data-result="Inconclusive"],[data-result="Insufficient data"]{color:#e9c987}
-[data-result="Improved"],[data-result="Pass"],[data-result="Removed"]{color:#87d8ae}
-[data-result="Regressed"],[data-result="Fail"],[role=alert]{color:#ff9793}
-.bars{width:115px;display:grid;gap:3px}
-.bars i{height:5px;background:#818998}
-.bars i+i{background:#88baff}
-.library textarea{display:block;width:100%;height:180px;padding:9px;background:#191b20;color:#d1deef;font:12px Consolas,monospace}
-.library textarea[aria-label=Routes]{height:64px}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;padding:10px 0}
-.fields label{display:flex;flex-direction:column;gap:4px;text-transform:capitalize;align-items:flex-start;color:#c2cad5}
-.fields input:not([type=checkbox]){width:100%;min-width:0;max-width:100%}
-dialog{color:#e8ecf0;background:#202126;border:1px solid #50535c;border-radius:6px;width:min(610px,96vw);max-height:94vh}
-dialog::backdrop{background:#08090cb0}
-dialog header{position:sticky;top:0}
-dialog details{margin:9px 0}
-dialog summary{cursor:pointer}
-@media(max-width:660px){.library nav>*{max-width:100%}.library label{display:grid;gap:4px}.library select{max-width:75vw}.library .endpoints{max-height:68vh}}
-
+﻿.library {
+  min-height: 160px;
+  overflow: auto;
+  flex: 1;
+  scrollbar-color: #53565e #202126;
+}
+.library nav {
+  padding: 6px 10px;
+}
+.library input[type='checkbox'],
+dialog input[type='checkbox'] {
+  min-width: auto;
+  flex: none;
+  vertical-align: middle;
+}
+.library :is(select, input) {
+  max-width: 230px;
+}
+.library table {
+  table-layout: auto;
+  min-width: 100%;
+  width: max-content;
+}
+.library :is(td, th) {
+  width: auto !important;
+  text-align: left !important;
+  max-width: 340px;
+  padding: 6px 10px;
+}
+.library th {
+  z-index: 1;
+}
+.library tr {
+  cursor: default;
+}
+.library td button {
+  margin: 2px 7px 2px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.library .history td:last-child {
+  white-space: normal;
+  min-width: 215px;
+  max-width: 245px;
+}
+.library .headline {
+  background: #20242a;
+  border-block: 1px solid var(--line);
+  gap: 10px 24px;
+}
+.library .headline b {
+  font-size: 13px;
+}
+.library .history th:first-child,
+.library .history td:first-child {
+  position: sticky;
+  left: 0;
+  background: #252830;
+  max-width: 175px;
+}
+.library .history th:first-child {
+  z-index: 2;
+}
+.library small {
+  display: block;
+  color: var(--muted);
+}
+.library details {
+  overflow: auto;
+}
+.library summary {
+  font-weight: 600;
+  color: #d5dbeb;
+}
+.library details button {
+  margin: 2px;
+}
+.library p,
+dialog p {
+  margin: 9px;
+  overflow-wrap: anywhere;
+}
+.library .inspect {
+  overflow-wrap: anywhere;
+}
+.library .inspect p {
+  width: 100%;
+  margin: 0;
+}
+.library .inspect button {
+  margin-right: 9px;
+}
+.library .endpoints {
+  overflow: auto;
+  max-height: 58vh;
+}
+.library .endpoints tr {
+  cursor: pointer;
+}
+.library .endpoints td:first-child {
+  max-width: 340px;
+}
+.library .quality {
+  background: #252529;
+}
+.quality span,
+.historical,
+[data-result='Inconclusive'],
+[data-result='Insufficient data'] {
+  color: #e9c987;
+}
+[data-result='Improved'],
+[data-result='Pass'],
+[data-result='Removed'] {
+  color: #87d8ae;
+}
+[data-result='Regressed'],
+[data-result='Fail'],
+[role='alert'] {
+  color: #ff9793;
+}
+.bars {
+  width: 115px;
+  display: grid;
+  gap: 3px;
+}
+.bars i {
+  height: 5px;
+  background: #818998;
+}
+.bars i + i {
+  background: #88baff;
+}
+.library textarea {
+  display: block;
+  width: 100%;
+  height: 180px;
+  padding: 9px;
+  background: #191b20;
+  color: #d1deef;
+  font:
+    12px Consolas,
+    monospace;
+}
+.library textarea[aria-label='Routes'] {
+  height: 64px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 9px;
+  padding: 10px 0;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-transform: capitalize;
+  align-items: flex-start;
+  color: #c2cad5;
+}
+.fields input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+dialog {
+  color: #e8ecf0;
+  background: #202126;
+  border: 1px solid #50535c;
+  border-radius: 6px;
+  width: min(610px, 96vw);
+  max-height: 94vh;
+}
+dialog::backdrop {
+  background: #08090cb0;
+}
+dialog header {
+  position: sticky;
+  top: 0;
+}
+dialog details {
+  margin: 9px 0;
+}
+dialog summary {
+  cursor: pointer;
+}
+@media (max-width: 660px) {
+  .library nav > * {
+    max-width: 100%;
+  }
+  .library label {
+    display: grid;
+    gap: 4px;
+  }
+  .library select {
+    max-width: 75vw;
+  }
+  .library .endpoints {
+    max-height: 68vh;
+  }
+}

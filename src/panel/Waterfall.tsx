@@ -21,7 +21,8 @@ import {
 import { colors, draw } from '../waterfall/renderer';
 import './waterfall.css';
 
-type Props = {alignment?:React.MutableRefObject<View|undefined>|undefined;
+type Props = {
+  alignment?: React.MutableRefObject<View | undefined> | undefined;
   rows: readonly Row[];
   report: Report | undefined;
   scope: Set<string> | undefined;
@@ -43,7 +44,7 @@ function description(r: Row, origin: number) {
       .map(([k, n]) => k + ' ' + duration(n)),
   ].join(' · ');
 }
-export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, finding }: Props) {
+export function Waterfall({ alignment, rows, report, scope, clearScope, inspect, finding }: Props) {
   const index = useMemo(() => new Timeline(), [rows]);
   index.update(rows);
   const issues = useMemo(() => lookup(report?.findings ?? []), [report]);
@@ -62,7 +63,14 @@ export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, 
   );
   const [selected, select] = useState<Row>(),
     [tip, hover] = useState<{ row: Row; x: number; y: number }>();
-  const [manual, move] = useState<View|undefined>(()=>alignment?.current&&Number.isFinite(index.origin)?{span:Math.min(index.span,alignment.current.span),start:index.origin+alignment.current.start}:undefined),
+  const [manual, move] = useState<View | undefined>(() =>
+      alignment?.current && Number.isFinite(index.origin)
+        ? {
+            span: Math.min(index.span, alignment.current.span),
+            start: index.origin + alignment.current.start,
+          }
+        : undefined,
+    ),
     [top, scroll] = useState(0);
   const [dims, resize] = useState({ width: 1, h: 28, left: 1, dpr: 1 });
   const { width, h, left, dpr } = dims;
@@ -79,7 +87,8 @@ export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, 
   function change(next: View) {
     if (!Number.isFinite(origin)) return;
     if (follow) scroll(range.top);
-    track(false);if(alignment)alignment.current=next;
+    track(false);
+    if (alignment) alignment.current = next;
     hover(undefined);
     move({ ...next, start: next.start + origin });
   }
@@ -190,7 +199,8 @@ export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, 
       change(zoom(v, key === '-' ? 0.5 : 2, 0.5, total));
     else if (key === 'Escape') select(undefined);
     else if (key === 'Home') {
-      move(undefined);if(alignment)alignment.current=undefined;
+      move(undefined);
+      if (alignment) alignment.current = undefined;
       track(false);
     } else if ((key === 'ArrowDown' || key === 'ArrowUp') && list.length) {
       const i = selected ? list.indexOf(selected) : range.first - 1;
@@ -228,7 +238,8 @@ export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, 
         <button
           onClick={() => {
             track(false);
-            move(undefined);if(alignment)alignment.current=undefined;
+            move(undefined);
+            if (alignment) alignment.current = undefined;
           }}
         >
           Fit
@@ -236,7 +247,8 @@ export function Waterfall({ alignment,rows, report, scope, clearScope, inspect, 
         <button
           onClick={() => {
             track(false);
-            move(undefined);if(alignment)alignment.current=undefined;
+            move(undefined);
+            if (alignment) alignment.current = undefined;
             pane.current!.scrollTop = 0;
           }}
         >
@@ -483,5 +495,3 @@ const Label = memo(function Label({
     </button>
   );
 });
-
-
